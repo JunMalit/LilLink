@@ -1,0 +1,10 @@
+# Lil Link Host - development dependencies (not needed to simply run the host)
+# Pinned to the versions tested on Windows 11 with Python 3.12.
+-r requirements.txt
+
+# Test runner (python -m pytest)
+pytest==9.2.0
+
+# Builds "Lil Link Host.exe" (see build.bat)
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11

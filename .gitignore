@@ -31,3 +31,8 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# python
+.venv
+/windows-host/__pycache__
+/windows-host/tests/__pycache__

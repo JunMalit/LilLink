@@ -1,0 +1,6 @@
+# Lil Link Host - runtime dependencies (pinned to the versions tested on Windows 11)
+#
+# websockets 15.x uses the modern asyncio server implementation.
+# Before upgrading, run the unit tests and `python test_client.py all`
+# against a running host.
+websockets==15.0.1
