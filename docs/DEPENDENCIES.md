@@ -17,16 +17,21 @@ Everything else the host uses (ctypes, asyncio, hmac, secrets, ipaddress, json) 
 To refresh these numbers: activate the virtual environment, then run
 `pip freeze | Select-String -Pattern "websockets|pytest|pyinstaller"`.
 
-## Android app (not yet created)
+## Android (pinned Batch 6, from Android Studio 2026.2.3 wizard baseline)
 
-| Item | Version | Source | Status |
-|---|---|---|---|
-| Android Studio | Current stable | Manual (developer.android.com/studio) | To be installed. Must support AGP 9.1.1 or newer for API 37. |
-| Android SDK Platform | 37 | Studio SDK Manager | To be installed |
-| Android Gradle Plugin | From the new-project wizard (at least 9.1.1) | Gradle | To be pinned from the generated libs.versions.toml |
-| Gradle | From the wizard (AGP 9.2 needs at least 9.4.1) | Gradle wrapper | To be pinned from the generated wrapper |
-| Kotlin | From the wizard | Gradle | To be pinned |
-| Compose BOM (stable) | To be confirmed | Gradle | Compose libraries 1.13.1, Material 3 1.5.0 as of 2026-12-02 |
-| OkHttp | 5.x | Gradle | Last verified entry 5.3.1; confirm when writing Gradle files |
+| Item | Version | Source |
+|---|---|---|
+| Android Studio | 2026.2.3 | system install |
+| Android Gradle Plugin | 9.5.3 | gradle/libs.versions.toml |
+| Gradle wrapper | 9.6.0 | gradle/wrapper/gradle-wrapper.properties |
+| Kotlin | 2.2.10 | gradle/libs.versions.toml |
+| Compose BOM | 2026.02.01 | gradle/libs.versions.toml |
+| androidx core-ktx | 1.10.1 | wizard baseline |
+| androidx activity-compose | 1.8.0 | wizard baseline |
+| androidx lifecycle (runtime-ktx, runtime-compose, viewmodel-compose) | 2.6.1 | wizard baseline |
+| OkHttp | 5.3.2 | added Batch 6 (stable, 2025-11-18) |
+| JUnit | 4.13.2 | wizard baseline |
+| compileSdk / targetSdk / minSdk | 37 / 37 / 26 | app/build.gradle.kts |
 
-Rule: Gradle downloads all Android libraries automatically. None are downloaded by hand.
+All Android dependencies are downloaded automatically by Gradle. Nothing is installed by hand.
+Not yet reviewed: whether newer stable androidx versions are worth adopting.
