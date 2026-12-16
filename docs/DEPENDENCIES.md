@@ -32,6 +32,7 @@ To refresh these numbers: activate the virtual environment, then run
 | OkHttp | 5.3.2 | added Batch 6 (stable, 2025-11-18) |
 | JUnit | 4.13.2 | wizard baseline |
 | compileSdk / targetSdk / minSdk | 37 / 37 / 26 | app/build.gradle.kts |
+| org.json:json (TEST ONLY, never in the APK) | 20250517 | added Batch 8, for JVM unit tests of JSON code; release verified to exist on GitHub, Gradle resolution confirmed by user's sync |
 
 All Android dependencies are downloaded automatically by Gradle. Nothing is installed by hand.
 Not yet reviewed: whether newer stable androidx versions are worth adopting.

@@ -88,7 +88,7 @@ The phone's first message after `hello`.
 | `method` | `"pair"` or `"resume"` | `pair` = prove knowledge of the pairing code. `resume` = prove knowledge of the stored resume key. |
 | `deviceId` | string | See section 2. |
 | `clientNonce` | string | Fresh random value for this connection. |
-| `clientName` | string | Display name for the host log. Untrusted. |
+| `clientName` | string | Display name for the host log. Untrusted. The host strips non-printable characters and truncates to 64 characters. |
 | `proof` | string | See section 4. |
 
 ### 3.3 `authOk` (host -> phone)
@@ -299,6 +299,8 @@ app-private (SharedPreferences in v1). The host keeps it in memory only.
 | Pong timeout | 10 s, then the host closes with 1011 |
 | Phone connect timeout | 5 s |
 | Auth deadline | 10 s from connection open |
+| Phone ping interval | 10 s (the phone's WebSocket library pings the host; a missing pong fails the connection) |
+| Phone overall deadline | 10 s from starting to connect until `authOk` is verified (covers opening the socket and authenticating) |
 
 The phone's WebSocket library answers host pings automatically. The phone MAY
 also send its own pings; the host does not require them.
