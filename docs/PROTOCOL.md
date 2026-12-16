@@ -1,7 +1,8 @@
 # Lil Link Protocol v1
 
-Status: frozen for Android M4. Authoritative contract between the Android app and
-the Windows host. Any change to a message, field, code or timing value must be made
+Status: v1, frozen for the M4 core (hello/auth/move/click). The `scroll` and `button`
+messages were added in Batch 12a (section 3.8, 3.9) without changing `v`. Authoritative
+contract between the Android app and the Windows host. Any change to a message, field, code or timing value must be made
 here first, then in both implementations.
 
 Key words MUST, MUST NOT, SHOULD and MAY are used in their usual RFC 2119 sense.
@@ -19,6 +20,10 @@ Key words MUST, MUST NOT, SHOULD and MAY are used in their usual RFC 2119 sense.
 | Max frame size | 1024 bytes (1 KiB) |
 | Protocol version | `"v": 1` in every message |
 | Address family | IPv4 only |
+
+The Android client enables TCP_NODELAY on its TCP socket so small interactive
+movement frames are not delayed by Nagle's algorithm. This does not change the
+message format or the movement-rate limit.
 
 Host restrictions:
 
@@ -45,7 +50,7 @@ the same network. Mitigation (PAKE or TLS) is deferred.
 - Integers MUST be JSON integers. Floats and booleans are not accepted where an
   integer is required (`true` is not `1`, `3.0` is not `3`).
 - The host never executes arbitrary commands. The only input messages that exist
-  are `move` and `click`.
+  are `move`, `click`, `scroll` and `button`.
 
 ### Identifiers and encodings
 
@@ -147,7 +152,51 @@ code 1001), `user_disconnect` and `app_stopped` (phone -> host).
 |---|---|---|
 | `button` | string | `"left"` or `"right"`. |
 
-Move and click messages produce no reply on success.
+### 3.8 `scroll` (phone -> host, authenticated only)
+
+```json
+{"v":1,"type":"scroll","dx":0,"dy":120}
+```
+
+| Field | Type | Constraints |
+|---|---|---|
+| `dx`, `dy` | integer | JSON integer (not float, not boolean). `abs(value) <= 1200`. |
+
+- Units: 120 equals one mouse-wheel notch (Windows' `WHEEL_DELTA`). The phone MAY send finer
+  values such as 15 for smooth scrolling; applications that support high-resolution scrolling
+  use them.
+- Sign: positive `dy` means the wheel rolled away from the user (the page scrolls up).
+  Positive `dx` means scroll right. The host applies the values unchanged, so "natural
+  scrolling" is a phone-side choice, never a protocol matter.
+- Host: `SendInput` with `MOUSEEVENTF_WHEEL` (vertical) and `MOUSEEVENTF_HWHEEL`
+  (horizontal). A zero axis is skipped, and a message with both axes 0 does nothing.
+- The phone SHOULD coalesce scroll deltas (sum them) and send at most about 60 per second.
+
+### 3.9 `button` (phone -> host, authenticated only)
+
+```json
+{"v":1,"type":"button","button":"left","action":"down"}
+```
+
+| Field | Type | Constraints |
+|---|---|---|
+| `button` | string | `"left"` or `"right"`. |
+| `action` | string | `"down"` (press and hold) or `"up"` (release). |
+
+Used for click-and-drag. The existing `click` message is unchanged and remains the way to
+send a plain tap. Stuck-button safety rules (the host enforces them):
+
+- The host tracks which buttons the phone holds, per session.
+- A `down` for a button that is already held is ignored. An `up` for a button that is not
+  held is ignored. Neither is an error.
+- A `click` for a button that is currently held is ignored (it would corrupt the drag).
+- Every held button is released when the session ends for any reason: `bye`, error, rate
+  limit, timeout, replaced session, host shutdown, or a lost connection.
+- A button held longer than 60 seconds (`config.MAX_BUTTON_HOLD_SECONDS`) is released by the
+  host while the session continues.
+- The phone MUST send `up` for every `down` it sent (on finger lift, cancel, or app stop).
+
+Move, click, scroll and button messages produce no reply on success.
 
 ---
 
@@ -234,8 +283,13 @@ app-private (SharedPreferences in v1). The host keeps it in memory only.
   `AUTH_TIMEOUT` and close 4001.
 - The host accepts at most 240 messages per second per session. Exceeding this is
   a protocol/rate violation and the session is closed.
-- The phone SHOULD send no more than about 60 `move` messages per second
-  (coalesce deltas by summing `dx`/`dy`; keep each value within +/-1000).
+- The 240 messages per second limit covers every message type together (move, click, scroll
+  and button).
+- The phone SHOULD coalesce movement (sum `dx`/`dy`; keep each value within +/-1000) and
+  SHOULD stay well under the host's limit of 240 messages per second. The Android app polls
+  for new movement at about 120 Hz and sends only when at least one whole pixel has built
+  up, so its rate follows the touch sample rate (typically 60 to 120 messages per second
+  while dragging). Clicks and other messages count toward the same limit.
 
 ### Background behavior ("drop and resume")
 
@@ -296,6 +350,8 @@ app-private (SharedPreferences in v1). The host keeps it in memory only.
 |---|---|
 | Heartbeat mechanism | WebSocket protocol-level ping/pong. No application-level heartbeat message exists. |
 | Host ping interval | 5 s |
+| Host ICMP keepalive | Every 1 s while a session is active, the host sends an ICMP echo ("ping") to the phone's IPv4 address. This is a latency workaround outside the WebSocket protocol: it keeps the Wi-Fi path from dozing between mouse moves. Replies are ignored and need not arrive. The phone does nothing for it. (`config.ICMP_KEEPALIVE_INTERVAL_SECONDS`) |
+| Host extra WebSocket ping | Not used in v1: `config.KEEPALIVE_INTERVAL_SECONDS` is 0 (disabled). |
 | Pong timeout | 10 s, then the host closes with 1011 |
 | Phone connect timeout | 5 s |
 | Auth deadline | 10 s from connection open |
@@ -312,8 +368,9 @@ also send its own pings; the host does not require them.
 The host rejects with `BAD_MESSAGE` (close 4002) any frame that: exceeds 1 KiB, is
 binary, is not valid JSON, is not a JSON object, lacks `v`/`type`, has an unknown
 `type`, has missing or wrongly typed fields, has `dx`/`dy` that are not integers
-or exceed +/-1000, has a `button` other than `left`/`right`, or arrives before the
-connection is authenticated.
+or exceed the limit for their type (+/-1000 for `move`, +/-1200 for `scroll`), has a `button`
+other than `left`/`right`, has a `button` message `action` other than `down`/`up`, or arrives
+before the connection is authenticated.
 
 ---
 
@@ -326,6 +383,10 @@ P->H  {"v":1,"type":"auth","method":"pair","deviceId":"123e4567-e89b-12d3-a456-4
 H->P  {"v":1,"type":"authOk","sessionId":"s-91c2","method":"pair","hostProof":"b07e...42","resumeTtlSeconds":43200}
 P->H  {"v":1,"type":"move","dx":8,"dy":-3}
 P->H  {"v":1,"type":"click","button":"left"}
+P->H  {"v":1,"type":"scroll","dx":0,"dy":-120}
+P->H  {"v":1,"type":"button","button":"left","action":"down"}
+P->H  {"v":1,"type":"move","dx":20,"dy":4}
+P->H  {"v":1,"type":"button","button":"left","action":"up"}
 P->H  {"v":1,"type":"bye","reason":"app_stopped"}   then close 1000
 ```
 
@@ -342,6 +403,10 @@ H->P  {"v":1,"type":"error","code":"RESUME_REJECTED","message":"Unknown device"}
 - `v` is the protocol major version. v1 is frozen as of this document.
 - Backward-compatible additions (new optional fields, new message types the other
   side may ignore) do not change `v`, but MUST be documented here before use.
+- There is no capability negotiation. An older host receiving `scroll` or `button` answers
+  `BAD_MESSAGE` and closes the session, so the host program must be rebuilt (`build.bat`)
+  and the host and phone updated together.
+- Additions since the freeze: `scroll` and `button` (Batch 12a).
 - Breaking changes require `v: 2` and `UNSUPPORTED_VERSION` handling on both sides.
 - Reference implementations: host `windows-host/protocol.py` and
   `windows-host/test_client.py` (independent re-implementation used for testing).

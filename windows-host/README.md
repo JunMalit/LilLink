@@ -61,14 +61,34 @@ Quit with **Ctrl+C**. The phone is told the host is shutting down.
 | `--port 9000` | Listen on a different port (1024-65535). Default is 8765. |
 | `--dry-run` | Do not move the real mouse; log the actions instead. For testing. |
 | `--verbose` | Show debug messages. |
+| `--stats` | Diagnostics for pointer stutter: print movement timing statistics once per second. Not needed for normal use. |
 | `--version` | Print the version and exit. |
 
 With the packaged program, pass them the same way:
 `& ".\dist\Lil Link Host.exe" --dry-run`
 
+### Network keepalive (ICMP ping)
+
+While a phone is connected, the host sends the phone an ICMP echo request (a
+"ping") once per second. This is the same traffic `ping -t <phone address>`
+produces. Without it, pointer movement sometimes arrived in late bursts, which
+looked like stutter. The most likely cause is the Wi-Fi link going into power
+saving between mouse moves, but that was never measured; it is a workaround
+that was verified by effect only.
+
+- It needs no administrator rights and no extra packages (it uses the Windows
+  `IcmpSendEcho` function).
+- Replies are ignored. If the phone or router blocks ping, nothing breaks.
+- It stops when the phone disconnects.
+- To turn it off, set `ICMP_KEEPALIVE_INTERVAL_SECONDS` to `0.0` in `config.py`.
+- `config.py` also has `KEEPALIVE_INTERVAL_SECONDS`, an earlier attempt that
+  sent extra WebSocket pings. It is disabled (`0.0`) and kept only for
+  experiments.
+
 ## Testing
 
-Until the Android app exists, `test_client.py` plays the part of the phone.
+`test_client.py` plays the part of the phone, so the host can be tested without
+the Android app.
 
 **Unit tests** (no network needed):
 
@@ -132,8 +152,9 @@ You can also double-click it in File Explorer. The exe can be copied anywhere,
 including to another PC; it needs nothing else installed. It takes a few
 seconds to start because it unpacks itself first.
 
-Rebuild after changing any `.py` file. Build only on Windows, from a working
-virtual environment.
+Rebuild after changing any `.py` file (the ICMP keepalive and the other recent
+changes are only in the exe after a rebuild). Build only on Windows, from a
+working virtual environment.
 
 ## Windows Firewall and network setup
 
@@ -166,7 +187,8 @@ If your phone cannot connect:
 | `Could not control the mouse` in the log | Windows is blocking input: the lock screen or a UAC prompt is showing, or the target window runs as administrator. Normal windows are unaffected. |
 | Pairing says "incorrect code" | The code may have changed. Read the newest one in the console. |
 | Host says "locked out" | Too many wrong attempts. Wait 30 seconds and use the **new** code. |
-| Pointer speed feels different from a trackpad | Windows applies its pointer acceleration ("Enhance pointer precision") to these movements. Sensitivity is adjusted in the app, not the host. |
+| Pointer moves in jerky bursts | Make sure the host is a build that includes the ICMP keepalive (see above) and that `ICMP_KEEPALIVE_INTERVAL_SECONDS` is not `0.0`. |
+| Pointer speed feels different from a trackpad | Windows applies its pointer acceleration ("Enhance pointer precision") to these movements. Sensitivity will be adjusted in the app, not the host. |
 | Closed the console window with the X | The phone notices within about 15 seconds. Use Ctrl+C for a clean goodbye. |
 | `build.bat` fails | Send the first error message and the warnings file in `build\Lil Link Host\`. |
 
@@ -198,11 +220,15 @@ If your phone cannot connect:
 | `pairing.py` | Pairing code, lockout, trusted phones. |
 | `mouse_controller.py` | Moves and clicks the mouse (Windows `SendInput`). |
 | `network_info.py` | Finds your LAN address; allows only local peers. |
+| `icmp_keepalive.py` | Pings the connected phone once a second (latency workaround). |
+| `cadence_stats.py` | Movement timing statistics for `--stats`. |
 | `config.py` | Ports, timeouts, and limits. |
 | `test_client.py` | Pretends to be the phone, for live testing. |
 | `tests/` | Unit tests (run with `pytest`). |
 | `build.bat` | Builds `Lil Link Host.exe`. |
 | `requirements.txt`, `requirements-dev.txt` | Packages to install. |
+
+The wire protocol is specified in `docs/PROTOCOL.md` at the project root.
 
 ## Known limitations
 
@@ -211,5 +237,5 @@ If your phone cannot connect:
   protected your PC"; choose *More info > Run anyway*) and, occasionally, a
   false positive from antivirus software, a common issue with single-file
   PyInstaller programs.
-- The protocol is documented in the project's `docs/PROTOCOL.md` once written;
-  until then `protocol.py` and `config.py` are the source of truth.
+- The ICMP keepalive's effect was verified by trying it, not by measurement.
+- Console interface only for now; a designed window is planned.

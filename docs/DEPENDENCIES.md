@@ -1,6 +1,6 @@
 # Lil Link — Dependency Register
 
-Last updated: 2026-12-14
+Last updated: 2026-12-16
 
 ## Windows host (tested on Windows 11)
 
@@ -12,7 +12,11 @@ Last updated: 2026-12-14
 | pyinstaller | 6.22.3 | Builds the .exe | pip (`requirements-dev.txt`) | Development only. |
 | pyinstaller-hooks-contrib | 2026.11 | PyInstaller hooks | pip (dependency of PyInstaller, pinned for repeatable builds) | Development only. |
 
-Everything else the host uses (ctypes, asyncio, hmac, secrets, ipaddress, json) is in Python's standard library.
+Everything else the host uses (ctypes, asyncio, hmac, secrets, ipaddress, json, threading) is in
+Python's standard library.
+
+Windows system APIs called through ctypes (nothing to install): `user32.SendInput` (mouse input) and
+`iphlpapi.IcmpSendEcho` (the ICMP keepalive). Neither needs administrator rights.
 
 To refresh these numbers: activate the virtual environment, then run
 `pip freeze | Select-String -Pattern "websockets|pytest|pyinstaller"`.
@@ -36,3 +40,14 @@ To refresh these numbers: activate the virtual environment, then run
 
 All Android dependencies are downloaded automatically by Gradle. Nothing is installed by hand.
 Not yet reviewed: whether newer stable androidx versions are worth adopting.
+
+### Android permissions (declared in AndroidManifest.xml; not libraries)
+
+| Permission | Why |
+|---|---|
+| `INTERNET` | Open the WebSocket to the laptop. |
+| `ACCESS_LOCAL_NETWORK` | Required to reach LAN devices on Android 17+; requested at runtime, version-guarded. |
+| `WAKE_LOCK` | Required by `WifiLock.acquire()` in `WifiLatencyLock`, which holds a low-latency Wi-Fi lock only while connected. |
+
+Also declared: `usesCleartextTraffic="true"` (the transport is plain `ws://`; see PROJECT_STATUS.md)
+and `allowBackup="false"`.
