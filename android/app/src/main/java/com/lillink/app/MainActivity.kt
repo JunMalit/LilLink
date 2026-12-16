@@ -4,44 +4,39 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.lillink.app.ui.theme.LilLinkTheme
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ViewModelProvider
+import com.lillink.app.connection.ConnectionViewModel
+import com.lillink.app.ui.LilLinkApp
+import com.lillink.app.ui.LocalNetworkPermission
 
+/**
+ * The single activity. Besides hosting the UI it implements "drop and resume": when the app
+ * leaves the foreground (minimized or screen off) the connection is closed, and when it comes
+ * back it reconnects without the code, unless the user had pressed Disconnect.
+ */
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            LilLinkTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+
+        val viewModel = ViewModelProvider(this)[ConnectionViewModel::class.java]
+
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                // Without the permission a resume attempt could only fail; the user is asked
+                // when they next tap Pair or Reconnect.
+                if (LocalNetworkPermission.isGranted(this@MainActivity)) viewModel.onAppStarted()
             }
-        }
-    }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
+            override fun onStop(owner: LifecycleOwner) {
+                // A rotation also stops the activity, but the connection should survive it.
+                if (!isChangingConfigurations) viewModel.onAppStopped()
+            }
+        })
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    LilLinkTheme {
-        Greeting("Android")
+        setContent { LilLinkApp(viewModel) }
     }
 }
