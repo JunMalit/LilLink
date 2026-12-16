@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.lillink.app.network.ConnectionState
 import com.lillink.app.network.LilLinkClient
 import com.lillink.app.network.LilLinkClientConnection
 import com.lillink.app.storage.DeviceIdentityStore
@@ -28,6 +29,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     var uiState by mutableStateOf(ConnectionUiState())
         private set
 
+    private val wifiLock = WifiLatencyLock(application)
     private val controller: ConnectionController
 
     init {
@@ -41,7 +43,10 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             trustStore = TrustStore(storage),
             identityStore = DeviceIdentityStore(storage),
             clientName = Build.MODEL.orEmpty(),
-            onUiState = { uiState = it },
+            onUiState = { state ->
+                uiState = state
+                wifiLock.setHeld(state.connection is ConnectionState.Connected)
+            },
         )
         uiState = controller.initialState()
     }
@@ -68,5 +73,6 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         controller.release()
+        wifiLock.setHeld(false)
     }
 }

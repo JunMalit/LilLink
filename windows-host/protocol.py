@@ -38,6 +38,8 @@ TYPE_ERROR: Final[str] = "error"
 TYPE_BYE: Final[str] = "bye"
 TYPE_MOVE: Final[str] = "move"
 TYPE_CLICK: Final[str] = "click"
+TYPE_SCROLL: Final[str] = "scroll"
+TYPE_BUTTON: Final[str] = "button"
 
 # --- Authentication methods and proof roles ---------------------------------
 METHOD_PAIR: Final[str] = "pair"
@@ -50,6 +52,11 @@ _VALID_METHODS: Final[frozenset[str]] = frozenset({METHOD_PAIR, METHOD_RESUME})
 BUTTON_LEFT: Final[str] = "left"
 BUTTON_RIGHT: Final[str] = "right"
 _VALID_BUTTONS: Final[frozenset[str]] = frozenset({BUTTON_LEFT, BUTTON_RIGHT})
+
+# --- Button actions (the "action" field of a "button" message) ---------------
+ACTION_DOWN: Final[str] = "down"
+ACTION_UP: Final[str] = "up"
+_VALID_ACTIONS: Final[frozenset[str]] = frozenset({ACTION_DOWN, ACTION_UP})
 
 # --- Error codes (sent in "error" messages) ---------------------------------
 ERROR_AUTH_FAILED: Final[str] = "AUTH_FAILED"
@@ -119,11 +126,30 @@ class ClickCommand:
 
 
 @dataclass(frozen=True)
+class ScrollCommand:
+    """Mouse-wheel scrolling. 120 units equal one wheel notch (Windows' WHEEL_DELTA).
+
+    Positive dy: wheel rolled away from the user (scrolls up). Positive dx: scrolls right.
+    """
+
+    dx: int
+    dy: int
+
+
+@dataclass(frozen=True)
+class ButtonCommand:
+    """Press or release a mouse button, used for click-and-drag."""
+
+    button: str
+    action: str
+
+
+@dataclass(frozen=True)
 class ByeMessage:
     """The client is disconnecting cleanly."""
 
 
-ClientCommand = Union[MoveCommand, ClickCommand, ByeMessage]
+ClientCommand = Union[MoveCommand, ClickCommand, ScrollCommand, ButtonCommand, ByeMessage]
 
 
 # --- Parsing ----------------------------------------------------------------
@@ -174,15 +200,22 @@ def _sanitize_name(value: Any) -> str:
     return cleaned[: config.MAX_NAME_LENGTH] or "Unknown device"
 
 
-def _require_bounded_int(message: dict[str, Any], key: str) -> int:
-    """Return message[key] if it is a real integer within +/-MAX_MOVE_DELTA."""
+def _require_bounded_int(message: dict[str, Any], key: str, limit: int) -> int:
+    """Return message[key] if it is a real integer within +/-limit."""
     value = message.get(key)
     # bool is a subclass of int in Python; floats (even 3.0) are rejected too.
     if isinstance(value, bool) or not isinstance(value, int):
         raise ProtocolError(ERROR_BAD_MESSAGE, f"'{key}' must be an integer.")
-    if abs(value) > config.MAX_MOVE_DELTA:
+    if abs(value) > limit:
         raise ProtocolError(ERROR_BAD_MESSAGE, f"'{key}' is out of range.")
     return value
+
+
+def _require_button(message: dict[str, Any]) -> str:
+    button = message.get("button")
+    if not isinstance(button, str) or button not in _VALID_BUTTONS:
+        raise ProtocolError(ERROR_BAD_MESSAGE, "Invalid 'button'.")
+    return button
 
 
 def parse_auth_message(raw: Union[str, bytes]) -> AuthRequest:
@@ -222,14 +255,22 @@ def parse_command_message(raw: Union[str, bytes]) -> ClientCommand:
 
     if message_type == TYPE_MOVE:
         return MoveCommand(
-            dx=_require_bounded_int(message, "dx"),
-            dy=_require_bounded_int(message, "dy"),
+            dx=_require_bounded_int(message, "dx", config.MAX_MOVE_DELTA),
+            dy=_require_bounded_int(message, "dy", config.MAX_MOVE_DELTA),
         )
     if message_type == TYPE_CLICK:
-        button = message.get("button")
-        if not isinstance(button, str) or button not in _VALID_BUTTONS:
-            raise ProtocolError(ERROR_BAD_MESSAGE, "Invalid 'button'.")
-        return ClickCommand(button=button)
+        return ClickCommand(button=_require_button(message))
+    if message_type == TYPE_SCROLL:
+        return ScrollCommand(
+            dx=_require_bounded_int(message, "dx", config.MAX_SCROLL_DELTA),
+            dy=_require_bounded_int(message, "dy", config.MAX_SCROLL_DELTA),
+        )
+    if message_type == TYPE_BUTTON:
+        button = _require_button(message)
+        action = message.get("action")
+        if not isinstance(action, str) or action not in _VALID_ACTIONS:
+            raise ProtocolError(ERROR_BAD_MESSAGE, "Invalid 'action'.")
+        return ButtonCommand(button=button, action=action)
     if message_type == TYPE_BYE:
         return ByeMessage()
 

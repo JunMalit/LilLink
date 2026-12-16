@@ -6,10 +6,13 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import java.net.InetAddress
+import java.net.Socket
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 
 /**
  * The WebSocket connection to the Lil Link host.
@@ -284,9 +287,36 @@ class LilLinkClient(
         const val CLIENT_PING_INTERVAL_SECONDS = 10L
 
         fun createHttpClient(): OkHttpClient = OkHttpClient.Builder()
+            .socketFactory(LowLatencySocketFactory())
             .connectTimeout(ProtocolConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .pingInterval(CLIENT_PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
             .retryOnConnectionFailure(false)
             .build()
+    }
+}
+
+private class LowLatencySocketFactory : SocketFactory() {
+    private val delegate = SocketFactory.getDefault()
+
+    override fun createSocket(): Socket = delegate.createSocket().withNoDelay()
+
+    override fun createSocket(host: String, port: Int): Socket =
+        delegate.createSocket(host, port).withNoDelay()
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort).withNoDelay()
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        delegate.createSocket(host, port).withNoDelay()
+
+    override fun createSocket(
+        address: InetAddress,
+        port: Int,
+        localAddress: InetAddress,
+        localPort: Int,
+    ): Socket = delegate.createSocket(address, port, localAddress, localPort).withNoDelay()
+
+    private fun Socket.withNoDelay(): Socket = apply {
+        tcpNoDelay = true
     }
 }

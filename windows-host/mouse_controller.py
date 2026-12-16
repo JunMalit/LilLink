@@ -1,8 +1,8 @@
 """Mouse input for Lil Link Host.
 
-The host can only do two things to the PC: move the cursor by a relative
-amount and click the left or right button. Nothing here can press keys or
-execute commands.
+The host can only do a few mouse things to the PC: move the cursor by a relative
+amount, click, press or release the left or right button (for drag), and turn
+the mouse wheel. Nothing here can press keys or execute commands.
 
 WindowsMouseController uses the Win32 SendInput API through ctypes.
 DryRunMouseController only logs, and is used for testing without moving the
@@ -28,12 +28,23 @@ _MOUSEEVENTF_LEFTDOWN: Final[int] = 0x0002
 _MOUSEEVENTF_LEFTUP: Final[int] = 0x0004
 _MOUSEEVENTF_RIGHTDOWN: Final[int] = 0x0008
 _MOUSEEVENTF_RIGHTUP: Final[int] = 0x0010
+_MOUSEEVENTF_WHEEL: Final[int] = 0x0800
+_MOUSEEVENTF_HWHEEL: Final[int] = 0x1000
 
 # Maps a protocol button name to its (press, release) event flags.
 _BUTTON_FLAGS: Final[dict[str, tuple[int, int]]] = {
     protocol.BUTTON_LEFT: (_MOUSEEVENTF_LEFTDOWN, _MOUSEEVENTF_LEFTUP),
     protocol.BUTTON_RIGHT: (_MOUSEEVENTF_RIGHTDOWN, _MOUSEEVENTF_RIGHTUP),
 }
+
+
+def to_dword(value: int) -> int:
+    """Return a signed integer as the unsigned 32-bit value Win32 expects.
+
+    The wheel amount in MOUSEINPUT.mouseData is a DWORD that holds a signed number, so a
+    negative delta must be passed as its two's-complement form (-120 becomes 0xFFFFFF88).
+    """
+    return value & 0xFFFFFFFF
 
 
 class MouseControllerError(Exception):
@@ -50,6 +61,18 @@ class MouseController(ABC):
     @abstractmethod
     def click(self, button: str) -> None:
         """Press and release the given button ('left' or 'right')."""
+
+    @abstractmethod
+    def button_down(self, button: str) -> None:
+        """Press and hold the given button until button_up is called."""
+
+    @abstractmethod
+    def button_up(self, button: str) -> None:
+        """Release the given button."""
+
+    @abstractmethod
+    def scroll(self, dx: int, dy: int) -> None:
+        """Turn the wheel. 120 units = one notch. +dy scrolls up, +dx scrolls right."""
 
 
 # --- Windows implementation -------------------------------------------------
@@ -117,18 +140,39 @@ class WindowsMouseController(MouseController):
         self._send((self._mouse_event(_MOUSEEVENTF_MOVE, dx, dy),))
 
     def click(self, button: str) -> None:
-        flags = _BUTTON_FLAGS.get(button)
-        if flags is None:
-            raise ValueError(f"Unsupported mouse button: {button!r}")
-        press, release = flags
+        press, release = self._flags(button)
         # Press and release go to the OS in a single call so they stay together.
         self._send((self._mouse_event(press), self._mouse_event(release)))
 
+    def button_down(self, button: str) -> None:
+        self._send((self._mouse_event(self._flags(button)[0]),))
+
+    def button_up(self, button: str) -> None:
+        self._send((self._mouse_event(self._flags(button)[1]),))
+
+    def scroll(self, dx: int, dy: int) -> None:
+        events = []
+        if dy != 0:
+            events.append(self._mouse_event(_MOUSEEVENTF_WHEEL, mouse_data=to_dword(dy)))
+        if dx != 0:
+            events.append(self._mouse_event(_MOUSEEVENTF_HWHEEL, mouse_data=to_dword(dx)))
+        if events:
+            self._send(tuple(events))
+
     @staticmethod
-    def _mouse_event(flags: int, dx: int = 0, dy: int = 0) -> "_INPUT":
+    def _flags(button: str) -> tuple[int, int]:
+        flags = _BUTTON_FLAGS.get(button)
+        if flags is None:
+            raise ValueError(f"Unsupported mouse button: {button!r}")
+        return flags
+
+    @staticmethod
+    def _mouse_event(flags: int, dx: int = 0, dy: int = 0, mouse_data: int = 0) -> "_INPUT":
         return _INPUT(
             type=_INPUT_MOUSE,
-            mi=_MOUSEINPUT(dx=dx, dy=dy, mouseData=0, dwFlags=flags, time=0, dwExtraInfo=0),
+            mi=_MOUSEINPUT(
+                dx=dx, dy=dy, mouseData=mouse_data, dwFlags=flags, time=0, dwExtraInfo=0
+            ),
         )
 
     def _send(self, events: tuple["_INPUT", ...]) -> None:
@@ -154,6 +198,20 @@ class DryRunMouseController(MouseController):
         if button not in _BUTTON_FLAGS:
             raise ValueError(f"Unsupported mouse button: {button!r}")
         logger.info("[dry run] %s click", button)
+
+
+    def button_down(self, button: str) -> None:
+        if button not in _BUTTON_FLAGS:
+            raise ValueError(f"Unsupported mouse button: {button!r}")
+        logger.info("[dry run] %s button down", button)
+
+    def button_up(self, button: str) -> None:
+        if button not in _BUTTON_FLAGS:
+            raise ValueError(f"Unsupported mouse button: {button!r}")
+        logger.info("[dry run] %s button up", button)
+
+    def scroll(self, dx: int, dy: int) -> None:
+        logger.debug("[dry run] scroll dx=%d dy=%d", dx, dy)
 
 
 def create_mouse_controller(dry_run: bool) -> MouseController:

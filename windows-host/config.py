@@ -22,6 +22,11 @@ NONCE_BYTES: Final[int] = 16
 MAX_NAME_LENGTH: Final[int] = 64
 # Largest accepted |dx| or |dy| in a single "move" message.
 MAX_MOVE_DELTA: Final[int] = 1000
+# Largest accepted |dx| or |dy| in a single "scroll" message (120 = one mouse-wheel notch).
+MAX_SCROLL_DELTA: Final[int] = 1200
+# A mouse button the phone pressed with a "button" message is released by the host if it has
+# been held this long (safety net against a stuck button). Tracked per session.
+MAX_BUTTON_HOLD_SECONDS: Final[float] = 60.0
 # Maximum messages accepted per second from one authenticated client.
 MAX_MESSAGES_PER_SECOND: Final[int] = 240
 
@@ -47,3 +52,9 @@ LOCKOUT_SECONDS: Final[float] = 30.0
 TRUSTED_DEVICE_TTL_SECONDS: Final[float] = 12 * 60 * 60
 # Maximum remembered phones at once; the least recently seen is evicted.
 MAX_TRUSTED_DEVICES: Final[int] = 5
+# While a phone is connected, the host sends a tiny WebSocket ping this often. The traffic keeps
+# the PC's Wi-Fi adapter (and the router's buffering for it) from dozing between mouse moves,
+# which otherwise delivers moves in late bursts. Set to 0 to disable.
+KEEPALIVE_INTERVAL_SECONDS: float = 0.0
+# While a phone is connected, ping its address (ICMP) this often. 0 disables.
+ICMP_KEEPALIVE_INTERVAL_SECONDS: float = 1.0

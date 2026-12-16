@@ -11,6 +11,8 @@ Examples:
     python test_client.py all --code 123456
     python test_client.py pair --code 123456
     python test_client.py square --code 123456     (moves your REAL cursor)
+    python test_client.py scroll --code 123456     (scrolls the window under your REAL cursor)
+    python test_client.py stuck-button --code 123456  (presses a REAL button, then vanishes)
 
 Use the 6 digits shown by the host (without the space).
 """
@@ -94,6 +96,14 @@ def move_message(dx: int, dy: int) -> dict[str, Any]:
 
 def click_message(button: str) -> dict[str, Any]:
     return {"v": PROTOCOL_VERSION, "type": "click", "button": button}
+
+
+def scroll_message(dx: int, dy: int) -> dict[str, Any]:
+    return {"v": PROTOCOL_VERSION, "type": "scroll", "dx": dx, "dy": dy}
+
+
+def button_message(button: str, action: str) -> dict[str, Any]:
+    return {"v": PROTOCOL_VERSION, "type": "button", "button": button, "action": action}
 
 
 def bye_message() -> dict[str, Any]:
@@ -218,6 +228,24 @@ async def scenario_pair(uri: str, code: str, check: Checker) -> None:
         check.expect(closed == CLOSE_NORMAL, f"commands accepted and clean close with code 1000 (got {closed})")
 
 
+async def scenario_input(uri: str, code: str, check: Checker) -> None:
+    """Scroll and click-and-drag messages are accepted (nothing is checked beyond that)."""
+    async with open_connection(uri) as ws:
+        if await authenticate_ok(ws, "pair", code.encode(), new_device_id(), check, "pairing") is None:
+            return
+        await send_json(ws, scroll_message(0, 120))
+        await send_json(ws, scroll_message(-15, -15))
+        await send_json(ws, scroll_message(0, 0))
+        await send_json(ws, button_message("left", "down"))
+        await send_json(ws, button_message("left", "down"))  # duplicate: ignored, not an error
+        await send_json(ws, move_message(10, 10))
+        await send_json(ws, button_message("left", "up"))
+        await send_json(ws, button_message("right", "up"))  # not held: ignored, not an error
+        await send_json(ws, bye_message())
+        closed = await wait_for_close(ws)
+        check.expect(closed == CLOSE_NORMAL, f"scroll and button messages accepted, clean close (got {closed})")
+
+
 async def scenario_resume(uri: str, code: str, check: Checker) -> None:
     device_id = new_device_id()
     async with open_connection(uri) as ws:
@@ -277,6 +305,12 @@ BAD_PAYLOADS: list[tuple[str, dict[str, Any], str]] = [
     ("move with true/false dx", {"v": 1, "type": "move", "dx": True, "dy": 0}, "BAD_MESSAGE"),
     ("move with dy missing", {"v": 1, "type": "move", "dx": 1}, "BAD_MESSAGE"),
     ("click with unsupported button", {"v": 1, "type": "click", "button": "middle"}, "BAD_MESSAGE"),
+    ("scroll with dy too large", {"v": 1, "type": "scroll", "dx": 0, "dy": 1201}, "BAD_MESSAGE"),
+    ("scroll with decimal dy", {"v": 1, "type": "scroll", "dx": 0, "dy": 1.5}, "BAD_MESSAGE"),
+    ("scroll with dx missing", {"v": 1, "type": "scroll", "dy": 120}, "BAD_MESSAGE"),
+    ("button without action", {"v": 1, "type": "button", "button": "left"}, "BAD_MESSAGE"),
+    ("button with unknown action", {"v": 1, "type": "button", "button": "left", "action": "toggle"}, "BAD_MESSAGE"),
+    ("button with unsupported button", {"v": 1, "type": "button", "button": "middle", "action": "down"}, "BAD_MESSAGE"),
     ("unknown message type", {"v": 1, "type": "shell", "cmd": "echo hello"}, "BAD_MESSAGE"),
     ("wrong protocol version", {"v": 2, "type": "move", "dx": 1, "dy": 1}, "UNSUPPORTED_VERSION"),
 ]
@@ -378,10 +412,39 @@ async def scenario_square(uri: str, code: str, check: Checker) -> None:
     print("  (Start the host WITHOUT --dry-run for the cursor to actually move.)")
 
 
+async def scenario_scroll(uri: str, code: str, check: Checker) -> None:
+    print("  Put your cursor over a long web page or document NOW. It should scroll down,")
+    print("  then back up, then sideways if the page is wide. (Host WITHOUT --dry-run.)")
+    await asyncio.sleep(3)
+    async with open_connection(uri) as ws:
+        if await authenticate_ok(ws, "pair", code.encode(), new_device_id(), check, "pairing") is None:
+            return
+        for dx, dy in ((0, -120), (0, 120), (-120, 0), (120, 0)):
+            for _ in range(5):
+                await send_json(ws, scroll_message(dx, dy))
+                await asyncio.sleep(0.1)
+        await send_json(ws, bye_message())
+        await wait_for_close(ws)
+
+
+async def scenario_stuck_button(uri: str, code: str, check: Checker) -> None:
+    print("  The client presses the left button, then closes WITHOUT releasing it.")
+    print("  The host console should log: Released the left mouse button because the session ended.")
+    print("  (With the host WITHOUT --dry-run, click normally afterwards: nothing may stay held.)")
+    async with open_connection(uri) as ws:
+        if await authenticate_ok(ws, "pair", code.encode(), new_device_id(), check, "pairing") is None:
+            return
+        await send_json(ws, button_message("left", "down"))
+        await asyncio.sleep(0.5)
+    # Leaving the "async with" closed the socket without sending "up" or "bye".
+    print("  Socket closed. Check the host console for the 'Released' line.")
+
+
 Scenario = Callable[[str, str, Checker], Awaitable[None]]
 
 SCENARIOS: dict[str, tuple[str, Scenario]] = {
     "pair": ("Pair with the code, send moves and clicks, say goodbye", scenario_pair),
+    "input": ("Send scroll and click-and-drag messages (including harmless duplicates)", scenario_input),
     "resume": ("Pair, disconnect, then reconnect WITHOUT the code", scenario_resume),
     "resume-unknown": ("Resume as a device the host has never seen", scenario_resume_unknown),
     "wrong-code": ("Authenticate with a wrong pairing code", scenario_wrong_code),
@@ -392,11 +455,14 @@ SCENARIOS: dict[str, tuple[str, Scenario]] = {
     "timeout": ("Connect and stay silent (takes ~10 seconds)", scenario_timeout),
     "lockout": ("Wrong codes until lockout (ROTATES the host's code)", scenario_lockout),
     "square": ("Move the REAL cursor in a square (host without --dry-run)", scenario_square),
+    "scroll": ("Scroll the window under the REAL cursor (host without --dry-run)", scenario_scroll),
+    "stuck-button": ("Press a button, then vanish: the host must release it", scenario_stuck_button),
 }
 
-# "all" runs these, in this order. lockout and square are run separately.
+# "all" runs these, in this order. lockout, square, scroll and stuck-button are run separately.
 ALL_SEQUENCE = [
     "pair",
+    "input",
     "resume",
     "resume-unknown",
     "wrong-code",
@@ -437,7 +503,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Test client for a running Lil Link Host.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=f"scenarios:\n{listing}\n  all             Everything above except lockout and square",
+        epilog=f"scenarios:\n{listing}\n  all             Everything above except lockout, square, scroll and stuck-button",
     )
     parser.add_argument("scenario", choices=[*SCENARIOS, "all"])
     parser.add_argument("--code", help="the 6-digit pairing code shown by the host")

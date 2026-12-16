@@ -108,6 +108,37 @@ def test_valid_click_is_parsed(button: str) -> None:
     assert command == protocol.ClickCommand(button)
 
 
+def test_valid_scroll_is_parsed() -> None:
+    command = protocol.parse_command_message(dump({"v": 1, "type": "scroll", "dx": 15, "dy": -120}))
+    assert command == protocol.ScrollCommand(15, -120)
+
+
+def test_scroll_limits_are_inclusive() -> None:
+    limit = config.MAX_SCROLL_DELTA
+    command = protocol.parse_command_message(dump({"v": 1, "type": "scroll", "dx": limit, "dy": -limit}))
+    assert command == protocol.ScrollCommand(limit, -limit)
+    with pytest.raises(protocol.ProtocolError):
+        protocol.parse_command_message(dump({"v": 1, "type": "scroll", "dx": limit + 1, "dy": 0}))
+    with pytest.raises(protocol.ProtocolError):
+        protocol.parse_command_message(dump({"v": 1, "type": "scroll", "dx": 0, "dy": -limit - 1}))
+
+
+def test_scroll_allows_more_than_the_move_limit() -> None:
+    assert config.MAX_SCROLL_DELTA > config.MAX_MOVE_DELTA
+    value = config.MAX_MOVE_DELTA + 1
+    command = protocol.parse_command_message(dump({"v": 1, "type": "scroll", "dx": 0, "dy": value}))
+    assert command == protocol.ScrollCommand(0, value)
+
+
+@pytest.mark.parametrize("button", ["left", "right"])
+@pytest.mark.parametrize("action", ["down", "up"])
+def test_valid_button_is_parsed(button: str, action: str) -> None:
+    command = protocol.parse_command_message(
+        dump({"v": 1, "type": "button", "button": button, "action": action})
+    )
+    assert command == protocol.ButtonCommand(button, action)
+
+
 def test_bye_is_parsed() -> None:
     assert isinstance(
         protocol.parse_command_message(dump({"v": 1, "type": "bye"})), protocol.ByeMessage
@@ -127,6 +158,18 @@ def test_bye_is_parsed() -> None:
         {"v": 1, "type": "click", "button": "middle"},
         {"v": 1, "type": "click", "button": 1},
         {"v": 1, "type": "click"},
+        {"v": 1, "type": "scroll", "dx": 1.5, "dy": 0},
+        {"v": 1, "type": "scroll", "dx": 1.0, "dy": 0},
+        {"v": 1, "type": "scroll", "dx": True, "dy": 0},
+        {"v": 1, "type": "scroll", "dx": "5", "dy": 0},
+        {"v": 1, "type": "scroll", "dx": 0},
+        {"v": 1, "type": "scroll", "dx": 0, "dy": 10**6},
+        {"v": 1, "type": "button", "button": "left"},
+        {"v": 1, "type": "button", "action": "down"},
+        {"v": 1, "type": "button", "button": "middle", "action": "down"},
+        {"v": 1, "type": "button", "button": "left", "action": "toggle"},
+        {"v": 1, "type": "button", "button": "left", "action": 1},
+        {"v": 1, "type": "button", "button": 1, "action": "down"},
         {"v": 1, "type": "shell", "cmd": "echo hello"},
         {"v": 1},
         {"type": "move", "dx": 1, "dy": 1},

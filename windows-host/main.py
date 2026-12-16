@@ -58,6 +58,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--verbose", action="store_true", help="show debug messages")
     parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="print movement timing statistics once per second (for diagnosing stutter)",
+    )
+    parser.add_argument(
         "--version", action="version", version=f"{config.APP_NAME} {config.APP_VERSION}"
     )
     return parser
@@ -188,7 +193,9 @@ async def _run(args: argparse.Namespace) -> int:
     pairing = PairingManager()
     pairing.on_code_changed = _announce_new_code
 
-    server = LilLinkServer(pairing, mouse, bind_addresses, args.port, _safe_host_name())
+    server = LilLinkServer(
+        pairing, mouse, bind_addresses, args.port, _safe_host_name(), show_stats=args.stats
+    )
     try:
         await server.start()
     except OSError as exc:

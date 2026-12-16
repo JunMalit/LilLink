@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.lillink.app.connection.ConnectionViewModel
 import com.lillink.app.network.ConnectionState
+import com.lillink.app.ui.theme.LilLinkTheme
 
 /**
  * The root of the UI: chooses between the connect screen and the pad, and makes sure the
@@ -49,8 +50,11 @@ fun LilLinkApp(viewModel: ConnectionViewModel) {
         }
     }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+    LilLinkTheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
             Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 val connection = uiState.connection
                 if (connection is ConnectionState.Connected) {
