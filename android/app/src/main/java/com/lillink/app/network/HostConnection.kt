@@ -13,6 +13,8 @@ interface HostConnection {
     fun stopForBackground()
     fun sendMove(dx: Int, dy: Int): Boolean
     fun sendClick(button: String): Boolean
+    fun sendScroll(dx: Int, dy: Int): Boolean
+    fun sendButton(button: String, action: String): Boolean
     fun shutdown()
 }
 
@@ -23,5 +25,8 @@ class LilLinkClientConnection(private val client: LilLinkClient) : HostConnectio
     override fun stopForBackground() = client.stopForBackground()
     override fun sendMove(dx: Int, dy: Int): Boolean = client.sendMove(dx, dy)
     override fun sendClick(button: String): Boolean = client.sendClick(button)
+    override fun sendScroll(dx: Int, dy: Int): Boolean = client.sendScroll(dx, dy)
+    override fun sendButton(button: String, action: String): Boolean =
+        client.sendButton(button, action)
     override fun shutdown() = client.shutdown()
 }

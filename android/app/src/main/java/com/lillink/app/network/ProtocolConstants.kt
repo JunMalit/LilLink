@@ -19,6 +19,12 @@ object ProtocolConstants {
     const val PAIRING_CODE_LENGTH = 6
     const val MAX_MOVE_DELTA = 1000
 
+    /** Largest |dx| or |dy| in one `scroll` message. */
+    const val MAX_SCROLL_DELTA = 1200
+
+    /** One mouse-wheel notch, in `scroll` units (Windows' WHEEL_DELTA). */
+    const val SCROLL_NOTCH = 120
+
     // --- Timing (phone side) -------------------------------------------------
     const val CONNECT_TIMEOUT_SECONDS = 5L
     /** The host closes the connection if auth is not completed within 10 s. */
@@ -32,6 +38,8 @@ object ProtocolConstants {
     const val TYPE_BYE = "bye"
     const val TYPE_MOVE = "move"
     const val TYPE_CLICK = "click"
+    const val TYPE_SCROLL = "scroll"
+    const val TYPE_BUTTON = "button"
 
     // --- Authentication ------------------------------------------------------
     const val METHOD_PAIR = "pair"
@@ -42,6 +50,10 @@ object ProtocolConstants {
     // --- Mouse buttons -------------------------------------------------------
     const val BUTTON_LEFT = "left"
     const val BUTTON_RIGHT = "right"
+
+    // --- Button actions (the "action" field of a button message) -------------
+    const val ACTION_DOWN = "down"
+    const val ACTION_UP = "up"
 
     // --- Error codes (the "code" field of an error message) ------------------
     const val ERROR_AUTH_FAILED = "AUTH_FAILED"

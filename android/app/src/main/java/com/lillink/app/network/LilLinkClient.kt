@@ -89,6 +89,13 @@ class LilLinkClient(
     /** Sends a click. Returns false if there is no authenticated session. */
     fun sendClick(button: String): Boolean = send(ProtocolMessages.buildClick(button))
 
+    /** Sends mouse-wheel scrolling (120 units = one notch). Returns false if not authenticated. */
+    fun sendScroll(dx: Int, dy: Int): Boolean = send(ProtocolMessages.buildScroll(dx, dy))
+
+    /** Presses or releases a button (click-and-drag). Returns false if not authenticated. */
+    fun sendButton(button: String, action: String): Boolean =
+        send(ProtocolMessages.buildButton(button, action))
+
     /** Ends any connection (without a state update) and releases the timer thread. The client cannot be reused. */
     fun shutdown() {
         synchronized(lock) {

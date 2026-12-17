@@ -293,6 +293,20 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun scrollAndButtonCommandsAreForwardedAndResultsReturned() {
+        val h = Harness()
+        assertTrue(h.controller.sendScroll(0, -120))
+        assertTrue(h.controller.sendButton("left", "down"))
+        assertTrue(h.controller.sendButton("left", "up"))
+        assertEquals(listOf(0 to -120), h.fake.scrolls)
+        assertEquals(listOf("left" to "down", "left" to "up"), h.fake.buttons)
+
+        h.fake.sendResult = false
+        assertFalse(h.controller.sendScroll(1, 1))
+        assertFalse(h.controller.sendButton("right", "down"))
+    }
+
+    @Test
     fun releaseShutsTheConnectionDown() {
         val h = Harness()
         h.controller.release()

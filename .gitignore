@@ -36,3 +36,5 @@ google-services.json
 .venv
 /windows-host/__pycache__
 /windows-host/tests/__pycache__
+
+/docs/temp_images

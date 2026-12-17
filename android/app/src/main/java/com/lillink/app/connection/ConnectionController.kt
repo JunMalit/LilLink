@@ -124,6 +124,11 @@ class ConnectionController(
 
     fun sendClick(button: String): Boolean = connection.sendClick(button)
 
+    fun sendScroll(dx: Int, dy: Int): Boolean = connection.sendScroll(dx, dy)
+
+    /** Presses or releases a button. The caller must send an "up" for every "down". */
+    fun sendButton(button: String, action: String): Boolean = connection.sendButton(button, action)
+
     /** Releases the connection for good (the ViewModel is being destroyed). */
     fun release() = connection.shutdown()
 

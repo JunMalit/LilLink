@@ -67,6 +67,10 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
 
     fun sendClick(button: String): Boolean = controller.sendClick(button)
 
+    fun sendScroll(dx: Int, dy: Int): Boolean = controller.sendScroll(dx, dy)
+
+    fun sendButton(button: String, action: String): Boolean = controller.sendButton(button, action)
+
     fun onAppStarted() = controller.onAppStarted()
 
     fun onAppStopped() = controller.onAppStopped()

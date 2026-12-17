@@ -1,81 +1,76 @@
 package com.lillink.app.network
 
-/** Whole-pixel relative mouse movement, ready to send. */
-data class Movement(val dx: Int, val dy: Int)
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Test
 
-/**
- * Turns a stream of fractional touch movements into whole-pixel `move` messages.
- *
- * This sums movement between polls, only releases whole pixels, and carries the fractional
- * remainder over so nothing is lost.
- *
- * It has an optional rate gate: with the default interval it releases at most about 60
- * messages per second. The app passes an interval of 0, which turns the gate off, because its
- * fixed-rate sender thread (about 120 Hz) already sets the cadence. Two gates with different
- * phases dropped whole send slots.
- *
- * Calls are synchronized because movement is added by the UI and polled by a sender thread.
- */
-class MoveCoalescer(private val intervalNanos: Long = DEFAULT_INTERVAL_NANOS) {
-    private var pendingX = 0f
-    private var pendingY = 0f
-    private var nextSendNanos: Long? = null
+class MoveCoalescerTest {
 
-    init {
-        require(intervalNanos >= 0L) { "intervalNanos must not be negative" }
+    @Test
+    fun onlyWholePixelsAreReleasedAndTheRemainderIsCarried() {
+        val c = MoveCoalescer(intervalNanos = 0L)
+        c.add(0.5f, 0f)
+        assertNull(c.poll(0L))
+        c.add(1.0f, -1.5f)
+        assertEquals(Movement(1, -1), c.poll(1L))
+        c.add(0.5f, -0.5f)
+        assertEquals(Movement(1, -1), c.poll(2L))
+        assertNull(c.poll(3L))
     }
 
-    /** Adds movement in pixels. Non-finite values are ignored. */
-    @Synchronized
-    fun add(dx: Float, dy: Float) {
-        if (!dx.isFinite() || !dy.isFinite()) return
-        pendingX += dx
-        pendingY += dy
+    @Test
+    fun nonFiniteValuesAreIgnored() {
+        val c = MoveCoalescer(intervalNanos = 0L)
+        c.add(Float.NaN, 1f)
+        c.add(1f, Float.POSITIVE_INFINITY)
+        assertNull(c.poll(0L))
     }
 
-    /** Returns movement to send now, or null if it is too soon or less than one whole pixel. */
-    @Synchronized
-    fun poll(nowNanos: Long): Movement? {
-        val next = nextSendNanos
-        if (next != null && nowNanos < next) return null
-        return take(nowNanos, next ?: nowNanos)
+    @Test
+    fun oneMessageNeverExceedsTheProtocolLimit() {
+        val c = MoveCoalescer(intervalNanos = 0L)
+        c.add(2500f, -2500f)
+        assertEquals(Movement(1000, -1000), c.poll(0L))
+        assertEquals(Movement(1000, -1000), c.poll(1L))
+        assertEquals(Movement(500, -500), c.poll(2L))
+        assertNull(c.poll(3L))
     }
 
-    /** Like [poll] but ignores the rate limit. Use when a gesture ends, so nothing is left behind. */
-    @Synchronized
-    fun flush(nowNanos: Long): Movement? = take(nowNanos, nextSendNanos ?: nowNanos, force = true)
-
-    /** Forgets all pending movement, for example when a new gesture starts. */
-    @Synchronized
-    fun reset() {
-        pendingX = 0f
-        pendingY = 0f
+    @Test
+    fun theRateGateHoldsMovementUntilTheNextSlot() {
+        val c = MoveCoalescer(intervalNanos = 100L)
+        c.add(5f, 0f)
+        assertEquals(Movement(5, 0), c.poll(0L))
+        c.add(3f, 0f)
+        assertNull(c.poll(50L))
+        assertEquals(Movement(3, 0), c.poll(100L))
     }
 
-    private fun take(nowNanos: Long, scheduledNanos: Long, force: Boolean = false): Movement? {
-        val max = ProtocolConstants.MAX_MOVE_DELTA
-        val dx = pendingX.toInt().coerceIn(-max, max)
-        val dy = pendingY.toInt().coerceIn(-max, max)
-        if (dx == 0 && dy == 0) return null
-        pendingX -= dx
-        pendingY -= dy
-        if (intervalNanos == 0L) {
-            nextSendNanos = null
-        } else if (force) {
-            nextSendNanos = maxOf(nextSendNanos ?: nowNanos, nowNanos + intervalNanos)
-        } else {
-            var next = scheduledNanos + intervalNanos
-            if (next <= nowNanos) {
-                val missedIntervals = (nowNanos - next) / intervalNanos + 1
-                next += missedIntervals * intervalNanos
-            }
-            nextSendNanos = next
+    @Test
+    fun flushIgnoresTheRateGate() {
+        val c = MoveCoalescer(intervalNanos = 100L)
+        c.add(5f, 0f)
+        assertEquals(Movement(5, 0), c.poll(0L))
+        c.add(2f, 0f)
+        assertEquals(Movement(2, 0), c.flush(10L))
+    }
+
+    @Test
+    fun resetForgetsPendingMovement() {
+        val c = MoveCoalescer(intervalNanos = 0L)
+        c.add(5f, 5f)
+        c.reset()
+        assertNull(c.poll(0L))
+    }
+
+    @Test
+    fun aNegativeIntervalIsRejected() {
+        try {
+            MoveCoalescer(intervalNanos = -1L)
+        } catch (e: IllegalArgumentException) {
+            return
         }
-        return Movement(dx, dy)
-    }
-
-    companion object {
-        /** One message interval at 60 messages per second. */
-        const val DEFAULT_INTERVAL_NANOS = 1_000_000_000L / 60L
+        fail("expected IllegalArgumentException")
     }
 }

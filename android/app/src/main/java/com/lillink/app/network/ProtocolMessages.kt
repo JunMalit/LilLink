@@ -78,14 +78,51 @@ object ProtocolMessages {
     }
 
     fun buildClick(button: String): String {
-        require(button == ProtocolConstants.BUTTON_LEFT || button == ProtocolConstants.BUTTON_RIGHT) {
-            "unknown button"
-        }
+        requireKnownButton(button)
         return JSONObject()
             .put("v", ProtocolConstants.VERSION)
             .put("type", ProtocolConstants.TYPE_CLICK)
             .put("button", button)
             .toString()
+    }
+
+    /**
+     * Mouse-wheel scrolling: 120 units is one notch, positive [dy] scrolls up and positive [dx]
+     * scrolls right. The host applies the values unchanged.
+     */
+    fun buildScroll(dx: Int, dy: Int): String {
+        require(dx in -ProtocolConstants.MAX_SCROLL_DELTA..ProtocolConstants.MAX_SCROLL_DELTA) {
+            "dx out of range"
+        }
+        require(dy in -ProtocolConstants.MAX_SCROLL_DELTA..ProtocolConstants.MAX_SCROLL_DELTA) {
+            "dy out of range"
+        }
+        return JSONObject()
+            .put("v", ProtocolConstants.VERSION)
+            .put("type", ProtocolConstants.TYPE_SCROLL)
+            .put("dx", dx)
+            .put("dy", dy)
+            .toString()
+    }
+
+    /** Presses or releases a mouse button, for click-and-drag. Every down needs a matching up. */
+    fun buildButton(button: String, action: String): String {
+        requireKnownButton(button)
+        require(action == ProtocolConstants.ACTION_DOWN || action == ProtocolConstants.ACTION_UP) {
+            "unknown action"
+        }
+        return JSONObject()
+            .put("v", ProtocolConstants.VERSION)
+            .put("type", ProtocolConstants.TYPE_BUTTON)
+            .put("button", button)
+            .put("action", action)
+            .toString()
+    }
+
+    private fun requireKnownButton(button: String) {
+        require(button == ProtocolConstants.BUTTON_LEFT || button == ProtocolConstants.BUTTON_RIGHT) {
+            "unknown button"
+        }
     }
 
     // --- Parsing frames received from the host -------------------------------

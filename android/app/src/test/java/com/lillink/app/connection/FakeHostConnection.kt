@@ -13,6 +13,8 @@ class FakeHostConnection(private val listener: ConnectionListener) : HostConnect
     var shutdownCalls = 0
     val moves = mutableListOf<Pair<Int, Int>>()
     val clicks = mutableListOf<String>()
+    val scrolls = mutableListOf<Pair<Int, Int>>()
+    val buttons = mutableListOf<Pair<String, String>>()
     var sendResult = true
 
     override fun connect(request: ConnectionRequest) {
@@ -37,6 +39,16 @@ class FakeHostConnection(private val listener: ConnectionListener) : HostConnect
 
     override fun sendClick(button: String): Boolean {
         clicks += button
+        return sendResult
+    }
+
+    override fun sendScroll(dx: Int, dy: Int): Boolean {
+        scrolls += dx to dy
+        return sendResult
+    }
+
+    override fun sendButton(button: String, action: String): Boolean {
+        buttons += button to action
         return sendResult
     }
 

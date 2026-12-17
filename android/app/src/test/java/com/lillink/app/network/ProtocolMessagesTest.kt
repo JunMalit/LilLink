@@ -96,6 +96,42 @@ class ProtocolMessagesTest {
     }
 
     @Test
+    fun scrollFrameUsesJsonIntegers() {
+        val json = JSONObject(ProtocolMessages.buildScroll(-15, 120))
+        assertEquals(4, json.length())
+        assertEquals(1, json.get("v"))
+        assertEquals("scroll", json.getString("type"))
+        assertTrue(json.get("dx") is Int)
+        assertTrue(json.get("dy") is Int)
+        assertEquals(-15, json.getInt("dx"))
+        assertEquals(120, json.getInt("dy"))
+    }
+
+    @Test
+    fun scrollAcceptsTheLimitsAndRejectsBeyond() {
+        ProtocolMessages.buildScroll(1200, -1200)
+        assertRejectedArgument { ProtocolMessages.buildScroll(1201, 0) }
+        assertRejectedArgument { ProtocolMessages.buildScroll(0, -1201) }
+    }
+
+    @Test
+    fun buttonFrameHasExactlyTheDocumentedFields() {
+        val json = JSONObject(ProtocolMessages.buildButton("left", "down"))
+        assertEquals(4, json.length())
+        assertEquals(1, json.get("v"))
+        assertEquals("button", json.getString("type"))
+        assertEquals("left", json.getString("button"))
+        assertEquals("down", json.getString("action"))
+        assertEquals("up", JSONObject(ProtocolMessages.buildButton("right", "up")).getString("action"))
+    }
+
+    @Test
+    fun buttonRejectsUnknownButtonsAndActions() {
+        assertRejectedArgument { ProtocolMessages.buildButton("middle", "down") }
+        assertRejectedArgument { ProtocolMessages.buildButton("left", "toggle") }
+    }
+
+    @Test
     fun byeFrame() {
         val json = JSONObject(ProtocolMessages.buildBye("user_disconnect"))
         assertEquals("bye", json.getString("type"))

@@ -4,11 +4,15 @@ package com.lillink.app.network
 data class Movement(val dx: Int, val dy: Int)
 
 /**
- * Turns a stream of fractional touch movements into a bounded stream of `move` messages.
+ * Turns a stream of fractional touch movements into whole-pixel `move` messages.
  *
- * This sums movement between sends, only releases whole pixels, and carries the fractional
- * remainder over so nothing is lost. Its caller polls it on a phase-preserving schedule of about
- * 60 messages per second.
+ * This sums movement between polls, only releases whole pixels, and carries the fractional
+ * remainder over so nothing is lost.
+ *
+ * It has an optional rate gate: with the default interval it releases at most about 60
+ * messages per second. The app passes an interval of 0, which turns the gate off, because its
+ * fixed-rate sender thread (about 120 Hz) already sets the cadence. Two gates with different
+ * phases dropped whole send slots.
  *
  * Calls are synchronized because movement is added by the UI and polled by a sender thread.
  */
