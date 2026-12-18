@@ -22,6 +22,12 @@ val LilLinkInkMuted = Color(0xFF6B5B7B)
 /** Borders of interactive controls (at least 3:1 against card surfaces). */
 val LilLinkOutline = Color(0xFF8C7A9B)
 
+// --- Bevel edges (translucent, so one pair works on every fill) ---
+/** Lit edge of a raised surface, and the far edge of a sunken one. White at 75%. */
+val LilLinkBevelLight = Color(0xBFFFFFFF)
+/** Shaded edge of a raised surface, and the near edge of a sunken one. Ink at 25%. */
+val LilLinkBevelShade = Color(0x402D2040)
+
 // --- Errors ---
 val LilLinkError = Color(0xFFB3123F)
 val LilLinkErrorContainer = Color(0xFFFFDAD6)

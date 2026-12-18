@@ -14,8 +14,16 @@ object LilLinkSizes {
     /** Smallest comfortable touch target (Material guideline: 48 dp). */
     val MinTouchTarget = 48.dp
     val ButtonHeight = 52.dp
-    val ButtonBorder = 2.dp
+    /** Ink outline of buttons (design decision P2). */
+    val ButtonBorder = 1.5.dp
     val CardBorder = 1.5.dp
+
+    /** Width of the light and shaded edges drawn just inside a raised or sunken surface. */
+    val BevelWidth = 2.dp
+    /** How far the hard (unblurred) shadow of a raised surface is offset right and down. */
+    val ShadowOffset = 3.dp
+    /** Distance of the dotted keyboard-focus rectangle from the edge of a control. */
+    val FocusRingInset = 5.dp
 
     /** Height of the textless left/right click strip under the pad (thinner than a button). */
     val ClickStripHeight = 48.dp
