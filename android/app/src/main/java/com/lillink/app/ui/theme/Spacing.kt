@@ -16,4 +16,7 @@ object LilLinkSizes {
     val ButtonHeight = 52.dp
     val ButtonBorder = 2.dp
     val CardBorder = 1.5.dp
+
+    /** Height of the textless left/right click strip under the pad (thinner than a button). */
+    val ClickStripHeight = 48.dp
 }

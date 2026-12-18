@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.lillink.app.connection.ConnectionViewModel
 import com.lillink.app.network.ConnectionState
+import com.lillink.app.pad.PadTransport
 import com.lillink.app.ui.theme.LilLinkTheme
 
 /**
@@ -50,6 +51,16 @@ fun LilLinkApp(viewModel: ConnectionViewModel) {
         }
     }
 
+    val padTransport = remember(viewModel) {
+        object : PadTransport {
+            override fun sendMove(dx: Int, dy: Int) = viewModel.sendMove(dx, dy)
+            override fun sendClick(button: String) = viewModel.sendClick(button)
+            override fun sendScroll(dx: Int, dy: Int) = viewModel.sendScroll(dx, dy)
+            override fun sendButton(button: String, action: String) =
+                viewModel.sendButton(button, action)
+        }
+    }
+
     LilLinkTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -58,10 +69,9 @@ fun LilLinkApp(viewModel: ConnectionViewModel) {
             Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 val connection = uiState.connection
                 if (connection is ConnectionState.Connected) {
-                    TestPadScreen(
+                    PadScreen(
                         hostName = connection.session.hostName,
-                        onMove = { dx, dy -> viewModel.sendMove(dx, dy) },
-                        onClick = { button -> viewModel.sendClick(button) },
+                        transport = padTransport,
                         onDisconnect = { viewModel.disconnect() },
                     )
                 } else {
