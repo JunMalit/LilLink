@@ -102,7 +102,7 @@ fun PadScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(LilLinkSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(LilLinkSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(LilLinkSpacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

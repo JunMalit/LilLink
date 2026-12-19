@@ -14,11 +14,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import com.lillink.app.pad.TouchPoint
 import com.lillink.app.pad.TouchpadGestureRecognizer
-import com.lillink.app.ui.theme.LilLinkOrchid
 import com.lillink.app.ui.theme.LilLinkSizes
 
 /**
- * The touchpad area. It draws the pad and passes every finger on it to [recognizer]; all gesture
+ * The touchpad area, a calm sunken well. It draws the pad and passes every finger on it to [recognizer]; all gesture
  * decisions live in the recognizer, which is unit-tested.
  *
  * [onActiveChanged] is called with true when the first finger touches and false when the last one
@@ -33,7 +32,7 @@ fun TouchpadSurface(
     onTouchEvent: (nowNanos: Long) -> Unit = {},
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.small
     val currentOnActiveChanged by rememberUpdatedState(onActiveChanged)
     val currentOnTouchEvent by rememberUpdatedState(onTouchEvent)
 
@@ -41,7 +40,8 @@ fun TouchpadSurface(
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(LilLinkSizes.CardBorder, LilLinkOrchid, shape)
+            .bevel(BevelStyle.Sunken)
+            .border(LilLinkSizes.ButtonBorder, MaterialTheme.colorScheme.onSurface, shape)
             .pointerInput(recognizer) {
                 var active = false
                 try {

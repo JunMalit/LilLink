@@ -5,7 +5,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 private val LilLinkColorScheme = lightColorScheme(
-    primary = LilLinkPink,
+    primary = LilLinkOrchid,
     onPrimary = LilLinkInk,
     primaryContainer = LilLinkBlush,
     onPrimaryContainer = LilLinkInk,
@@ -13,7 +13,7 @@ private val LilLinkColorScheme = lightColorScheme(
     onSecondary = LilLinkInk,
     secondaryContainer = LilLinkAqua,
     onSecondaryContainer = LilLinkInk,
-    tertiary = LilLinkOrchid,
+    tertiary = LilLinkPeach,
     onTertiary = LilLinkInk,
     tertiaryContainer = LilLinkPeach,
     onTertiaryContainer = LilLinkInk,

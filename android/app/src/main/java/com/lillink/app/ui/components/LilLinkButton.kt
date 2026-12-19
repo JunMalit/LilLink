@@ -27,8 +27,11 @@ import com.lillink.app.ui.theme.LilLinkSizes
 import com.lillink.app.ui.theme.LilLinkSpacing
 
 enum class LilLinkButtonStyle {
-    /** The main action of a screen: pink, raised. Use once per screen. */
+    /** The main action of a screen: orchid (the title bar color), raised. */
     Primary,
+
+    /** The same weight in peach, for a second action that should not compete with Primary. */
+    Peach,
 
     /** A supporting action: aqua, raised. */
     Secondary,
@@ -93,6 +96,7 @@ internal fun ButtonFace(
         quiet -> if (pressed && enabled) colors.primaryContainer else Color.Transparent
         !enabled -> colors.primaryContainer
         style == LilLinkButtonStyle.Primary -> colors.primary
+        style == LilLinkButtonStyle.Peach -> colors.tertiary
         else -> colors.secondary
     }
     val textColor = if (enabled) ink else colors.onSurfaceVariant
@@ -108,7 +112,7 @@ internal fun ButtonFace(
     }
     face = face.clip(shape).background(fill)
     if (raised) face = face.bevel(if (pressed) BevelStyle.Sunken else BevelStyle.Raised)
-    if (!quiet) face = face.border(LilLinkSizes.ButtonBorder, if (enabled) ink else colors.tertiary, shape)
+    if (!quiet) face = face.border(LilLinkSizes.ButtonBorder, if (enabled) ink else colors.outline, shape)
 
     Box(
         modifier = face
