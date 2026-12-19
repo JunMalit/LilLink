@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.lillink.app.connection.ConnectionViewModel
 import com.lillink.app.network.ConnectionState
 import com.lillink.app.pad.PadTransport
+import com.lillink.app.ui.components.checkerBackground
 import com.lillink.app.ui.theme.LilLinkTheme
 
 /**
@@ -66,15 +67,18 @@ fun LilLinkApp(viewModel: ConnectionViewModel) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                val connection = uiState.connection
-                if (connection is ConnectionState.Connected) {
+            val connection = uiState.connection
+            if (connection is ConnectionState.Connected) {
+                Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                     PadScreen(
                         hostName = connection.session.hostName,
                         transport = padTransport,
                         onDisconnect = { viewModel.disconnect() },
                     )
-                } else {
+                }
+            } else {
+                // The checkerboard runs under the system bars; the content stays inside them.
+                Box(modifier = Modifier.fillMaxSize().checkerBackground().safeDrawingPadding()) {
                     ConnectScreen(
                         state = uiState,
                         permissionDenied = permissionDenied,
