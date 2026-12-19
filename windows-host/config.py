@@ -24,6 +24,15 @@ MAX_NAME_LENGTH: Final[int] = 64
 MAX_MOVE_DELTA: Final[int] = 1000
 # Largest accepted |dx| or |dy| in a single "scroll" message (120 = one mouse-wheel notch).
 MAX_SCROLL_DELTA: Final[int] = 1200
+
+# --- Mouse movement ---------------------------------------------------------
+# Acceleration exponent for pointer movement. Makes fast swipes travel farther,
+# like a trackpad. 1.0 = linear (1:1). Values above 1.0 add acceleration (e.g.
+# 1.4 is a moderate curve). Set to 0, False, or 1 to disable acceleration.
+MOUSE_ACCELERATION: float = 1.4
+# Overall pointer speed multiplier, applied after acceleration. 1.0 = unchanged,
+# 0.25 = quarter speed, 2.0 = double speed. Set to 0 or False to disable (treated as 1.0).
+MOUSE_SPEED: float = 0.25
 # A mouse button the phone pressed with a "button" message is released by the host if it has
 # been held this long (safety net against a stuck button). Tracked per session.
 MAX_BUTTON_HOLD_SECONDS: Final[float] = 60.0

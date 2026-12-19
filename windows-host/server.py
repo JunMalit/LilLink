@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -104,6 +105,74 @@ def _consume_pong_result(future: "asyncio.Future[float]") -> None:
         future.exception()
 
 
+def _resolve_move_acceleration(value: object) -> float:
+    """Return a usable acceleration exponent.
+
+    The config may be 0/False to disable, 1 for linear, or a number > 1 for
+    trackpad-style acceleration. Invalid values fall back to linear movement.
+    """
+    if value is False or value is None:
+        return 1.0
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        logger.warning("Invalid MOUSE_ACCELERATION %r; using linear movement.", value)
+        return 1.0
+    exponent = float(value)
+    if exponent == 0.0:
+        return 1.0
+    if not math.isfinite(exponent) or exponent < 1.0:
+        logger.warning("Invalid MOUSE_ACCELERATION %r; using linear movement.", value)
+        return 1.0
+    return exponent
+
+
+def _resolve_move_speed(value: object) -> float:
+    """Return a usable pointer speed multiplier.
+
+    1.0 is unchanged. Values below 1 slow the cursor down, above 1 speed it up.
+    0/False disables the multiplier (treated as 1.0). Invalid values fall back to 1.0.
+    """
+    if value is False or value is None:
+        return 1.0
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        logger.warning("Invalid MOUSE_SPEED %r; using 1.0.", value)
+        return 1.0
+    speed = float(value)
+    if speed == 0.0:
+        return 1.0
+    if not math.isfinite(speed) or speed < 0.0:
+        logger.warning("Invalid MOUSE_SPEED %r; using 1.0.", value)
+        return 1.0
+    return speed
+
+
+def _accelerated_move_delta(dx: int, dy: int, exponent: float, speed: float = 1.0) -> tuple[int, int]:
+    """Scale a relative move by an exponential curve, preserving direction.
+
+    The curve is applied to the movement magnitude so the X/Y ratio stays the
+    same (no axis bias). exponent=1.0 leaves the curve unchanged; speed scales
+    the final result (e.g. 0.25 = quarter speed).
+    """
+    if (exponent == 1.0 and speed == 1.0) or (dx == 0 and dy == 0):
+        return dx, dy
+    magnitude = math.hypot(dx, dy)
+    if magnitude == 0.0:
+        return dx, dy
+    scaled = (magnitude ** exponent) * speed
+    # Avoid losing tiny intentional movements to rounding when acceleration is on.
+    if exponent != 1.0:
+        scaled = max(scaled, 1.0)
+    scale = scaled / magnitude
+    max_delta = 32767  # Win32 LONG-safe cap for a single injected move.
+    out_dx = int(max(-max_delta, min(max_delta, round(dx * scale))))
+    out_dy = int(max(-max_delta, min(max_delta, round(dy * scale))))
+    # Preserve at least 1px when the original delta was non-zero.
+    if dx != 0 and out_dx == 0:
+        out_dx = 1 if dx > 0 else -1
+    if dy != 0 and out_dy == 0:
+        out_dy = 1 if dy > 0 else -1
+    return out_dx, out_dy
+
+
 def _peer_host(connection: ServerConnection) -> str:
     remote = connection.remote_address
     if isinstance(remote, tuple) and remote:
@@ -144,6 +213,14 @@ class LilLinkServer:
         self._last_input_error_log = 0.0
         self._stats: Optional[CadenceStats] = CadenceStats() if show_stats else None
         self._stats_task: Optional["asyncio.Task[None]"] = None
+        self._move_acceleration = _resolve_move_acceleration(config.MOUSE_ACCELERATION)
+        self._move_speed = _resolve_move_speed(getattr(config, "MOUSE_SPEED", 1.0))
+        if self._move_acceleration != 1.0 or self._move_speed != 1.0:
+            logger.info(
+                "Mouse movement: acceleration exponent %.2f, speed %.2f (set MOUSE_ACCELERATION to 0/False/1 to disable acceleration, MOUSE_SPEED to 1.0 for normal speed).",
+                self._move_acceleration,
+                self._move_speed,
+            )
 
     # --- Start / stop -------------------------------------------------------
     async def start(self) -> None:
@@ -501,7 +578,13 @@ class LilLinkServer:
         try:
             if isinstance(command, protocol.MoveCommand):
                 if command.dx != 0 or command.dy != 0:
-                    self._mouse.move_relative(command.dx, command.dy)
+                    dx, dy = _accelerated_move_delta(
+                        command.dx,
+                        command.dy,
+                        getattr(self, "_move_acceleration", 1.0),
+                        getattr(self, "_move_speed", 1.0),
+                    )
+                    self._mouse.move_relative(dx, dy)
                     session.move_count += 1
             elif isinstance(command, protocol.ScrollCommand):
                 if command.dx != 0 or command.dy != 0:
